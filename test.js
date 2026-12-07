@@ -1,6 +1,7 @@
-// node test.js: the folder's copy in and out, on stand-ins for the engine's memory and the picked folder.
+// node test.js: the folder's copy in and out, and who the lobby lets in, on stand-ins for the engine and HyperBrowser.
 import assert from 'assert/strict'
 import { load, clear, mirror } from './web/folder.js'
+import { lobby, FRIENDS, PUBLIC, INVITE } from './web/net.js'
 
 let clock = 0
 function memory () {
@@ -66,6 +67,63 @@ const text = (s) => new TextEncoder().encode(s)
   assert.deepEqual(dir.written, ['cheats.sav', 'sm64_save_file.bin'])
   assert.equal(dir.tree['sm64_save_file.bin'], 'played')
   assert.equal(dir.tree['baserom.us.z64'], undefined)
+}
+
+{ // visibility is enforced by the host: who sees the game, and whose packets reach it
+  const rooms = new Map() // name -> device -> handler
+  const hyperFor = (device) => ({
+    room (name, fn) {
+      const members = rooms.get(name) || new Map()
+      rooms.set(name, members)
+      const event = (from, type, data) => ({ type, device: from, identity: 'id-' + from, data })
+      for (const [other, theirs] of members) { queueMicrotask(() => { theirs(event(device, 'join')); fn(event(other, 'join')) }) }
+      members.set(device, fn)
+      return {
+        joined: Promise.resolve(),
+        send: async (data, to) => { for (const [other, theirs] of members) if (other !== device && (!to || to === other)) theirs(event(device, 'message', data)) },
+        leave: () => members.delete(device)
+      }
+    }
+  })
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  const player = (device, friends = []) => {
+    const got = []
+    const net = lobby({ hyper: hyperFor(device), build: '1', name: () => device, friends: new Set(friends), on: { packet: (peer, d) => got.push([peer, d[0]]), join: () => {}, popup: () => {} } })
+    return { net, got }
+  }
+  const host = player('host', ['id-pal'])
+  const pal = player('pal')
+  const other = player('other')
+  for (const p of [host, pal, other]) await p.net.enter()
+  await tick()
+  const sees = (p) => p.net.games().map((g) => g.label)
+
+  host.net.host(FRIENDS, 16, 'Mario')
+  await tick()
+  assert.deepEqual(sees(pal), ['Friend']) // labelled so even if the guest hasn't allowed their contacts
+  assert.deepEqual(sees(other), [])
+  pal.net.join(0)
+  await tick()
+  pal.net.send(0, Uint8Array.of(7))
+  const gameRoom = [...rooms.keys()].find((n) => n !== 'lobby')
+  hyperFor('sneak').room(gameRoom, () => {}).send(Uint8Array.of(9), 'host') // knows the room's name, isn't allowed
+  await tick()
+  assert.deepEqual(host.got, [[1, 7]])
+
+  host.net.host(INVITE, 16, 'Mario') // settings applied: the friend is no longer in
+  await tick()
+  assert.deepEqual(sees(pal), [])
+  host.net.people()
+  host.net.invite([...rooms.get('lobby').keys()].filter((d) => d !== 'host').indexOf('other'))
+  await tick()
+  assert.deepEqual(sees(other), ['Invited'])
+
+  host.net.host(PUBLIC, 16, 'Mario')
+  await tick()
+  assert.equal(sees(pal).length, 1)
+  host.net.close()
+  await tick()
+  assert.deepEqual(sees(other), [])
 }
 
 console.log('ok')

@@ -11,8 +11,6 @@
   #canvas { display: block; width: 100vw; height: 100vh; outline: none }
   #menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #111; padding: 16px }
   [hidden] { display: none !important }
-  #games { display: flex; flex-direction: column; gap: 6px; min-width: 22em }
-  #games div { display: flex; justify-content: space-between; align-items: center; gap: 12px }
   #status { color: #aaa; max-width: 32em; text-align: center }
 </style>
 </head>
@@ -26,9 +24,7 @@
     <p>Pick your own US Super Mario 64 ROM (.z64). It stays in this browser.</p>
     <input id="rom-input" type="file" accept=".z64">
   </div>
-  <button id="host" type="button">Host a game</button>
-  <h3>Games</h3>
-  <div id="games"></div>
+  <button id="play" type="button">Play</button>
   <p id="status"></p>
 </div>
 <script type="module" src="app.js"></script>

@@ -1,9 +1,9 @@
-// The menu (name, ROM, host or join a game) and the engine. One game per page load: the engine can't be restarted.
+// What must happen before the game (name, game folder, ROM), then the engine: hosting and joining are in its own menus.
 import { lobby } from './net.js'
 import { setupPointerLock } from './pointerlock.js'
 import * as folder from './folder.js'
 
-const BUILD = '1' // peers must run the same build: bump with every engine rebuild
+const BUILD = '2' // peers must run the same build: bump with every engine rebuild
 const SAVE_DIR = '/save'
 const ROM_PATH = SAVE_DIR + '/baserom.us.z64'
 const MODS = ['cheats.lua', 'faster-swimming.lua', 'hide-and-seek.lua', 'personal-starcount-ex.lua'] // shipped with the app
@@ -13,31 +13,48 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 $('name').value = localStorage.getItem('name') || ''
 const playerName = () => $('name').value.replace(/[^\w-]/g, '').slice(0, 20) // the game rejects spaces and backslashes
-$('name').addEventListener('change', () => { localStorage.setItem('name', playerName()); net.rename() })
+$('name').addEventListener('change', () => localStorage.setItem('name', playerName()))
 
-let started = false
+// "Friends only" needs to know who they are: HyperBrowser asks the person before telling us. Their own other
+// devices count as friends.
+const friends = new Set() // identity keys, kept current: net.js reads it
+let myName = ''
+async function readFriends () {
+  const me = await window.hyper.contacts.me()
+  const list = await window.hyper.contacts.list()
+  friends.clear()
+  friends.add(me.identity)
+  for (const c of list) if (c.state === 'friend') friends.add(c.identity)
+  myName = (me.name || '').replace(/[^\w-]/g, '').slice(0, 20)
+}
+
+let notice = '' // shown in the game once it runs
+let running = false
+const popup = (t) => { if (running) Module.ccall('web_popup', null, ['string'], [t]); else notice = t }
 const net = lobby({
   hyper: window.hyper,
   build: BUILD,
-  name: playerName,
-  on: { change: draw, say, play: (g) => start(g).catch((e) => { started = false; $('menu').hidden = false; say(e.message || String(e)) }) }
+  name: () => playerName() || myName,
+  friends,
+  on: {
+    popup,
+    packet: (peer, data) => Module.ccall('web_net_packet', null, ['number', 'array', 'number'], [peer, data, data.length]),
+    join: () => Module.ccall('web_join_start', null, [], [])
+  }
 })
 
-function draw () {
-  const list = $('games')
-  list.replaceChildren(...[...net.games].map(([device, g]) => {
-    const row = document.createElement('div')
-    const join = document.createElement('button')
-    join.textContent = 'Join'
-    join.onclick = () => net.join(device).catch((e) => say(e.message))
-    row.append(`${g.name || 'Player'} (${g.players})`, join)
-    return row
-  }))
-  if (!net.games.size) list.textContent = 'No games right now.'
+async function connect () {
+  try {
+    await readFriends()
+    window.hyper.contacts.on(() => readFriends().catch((e) => console.warn('contacts:', e)))
+  } catch (e) {
+    popup('Without your contacts, "Friends" games are shown to nobody.')
+  }
+  await net.enter().catch((e) => popup('No lobby, offline play only: ' + (e.message || e)))
 }
-$('host').onclick = () => net.host().catch((e) => say(e.message))
-net.enter().then(draw, (e) => say('No lobby: ' + (e.message || e) + ' (offline play only)'))
-draw()
+
+let started = false
+$('play').onclick = () => start().catch((e) => { started = false; $('menu').hidden = false; say(e.message || String(e)) })
 
 let game = { state: '', root: null }
 function showFolder () {
@@ -82,9 +99,11 @@ async function ensureRom () {
   await syncFs(false)
 }
 
-async function start ({ role, net: link }) {
+async function start () {
   if (started) return
   started = true
+  say('Connecting…')
+  await connect()
   say('Loading the game…')
   let ready
   const runtime = new Promise((resolve) => { ready = resolve })
@@ -95,7 +114,8 @@ async function start ({ role, net: link }) {
     preRun: [() => { Module.FS.mkdirTree('/app/mods') }],
     onRuntimeInitialized: ready,
     setStatus: (t) => { if (t) say(t) },
-    netSend: link.send
+    net,
+    netSend: net.send
   }
   // a file no online player holds yet answers 503 until one is found: try again before giving up
   for (let tries = 1; ; tries++) {
@@ -134,11 +154,12 @@ async function start ({ role, net: link }) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) save() })
 
   const args = ['--savepath', SAVE_DIR]
-  if (playerName()) args.push('--playername', playerName())
-  args.push(...(role === 'host' ? ['--server', '7777'] : ['--client', 'relay', '7777']))
+  const name = playerName() || myName
+  if (name) args.push('--playername', name)
   $('menu').hidden = true
   Module.callMain(args)
-  link.started((peer, data) => Module.ccall('web_net_packet', null, ['number', 'array', 'number'], [peer, data, data.length]))
+  running = true
+  if (notice) popup(notice)
   setupPointerLock($('canvas'))
   $('canvas').focus()
 }
