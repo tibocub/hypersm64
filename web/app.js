@@ -1,10 +1,12 @@
 // The menu (name, ROM, host or join a game) and the engine. One game per page load: the engine can't be restarted.
 import { lobby } from './net.js'
 import { setupPointerLock } from './pointerlock.js'
+import * as folder from './folder.js'
 
 const BUILD = '1' // peers must run the same build: bump with every engine rebuild
 const SAVE_DIR = '/save'
 const ROM_PATH = SAVE_DIR + '/baserom.us.z64'
+const MODS = ['cheats.lua', 'faster-swimming.lua', 'hide-and-seek.lua', 'personal-starcount-ex.lua'] // shipped with the app
 const $ = (id) => document.getElementById(id)
 const say = (t) => { $('status').textContent = t || '' }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,6 +39,13 @@ $('host').onclick = () => net.host().catch((e) => say(e.message))
 net.enter().then(draw, (e) => say('No lobby: ' + (e.message || e) + ' (offline play only)'))
 draw()
 
+let game = { state: '', root: null }
+function showFolder () {
+  $('folder-name').textContent = game.state === 'ok' ? game.root.name : game.state === 'lost' ? 'access lost: pick it again' : 'none'
+}
+const folderReady = folder.restore().then((f) => { game = f; showFolder() }, (e) => say('Your game folder: ' + e.message))
+$('folder').onclick = () => folder.pick().then((root) => { game = { state: 'ok', root }; showFolder() }, (e) => { if (e.name !== 'AbortError') say(e.message) })
+
 const syncFs = (populate) => new Promise((resolve, reject) => Module.FS.syncfs(populate, (err) => err ? reject(err) : resolve()))
 
 // The game takes exactly one ROM: the US one, big-endian (.z64), by its hash; any other file leaves it on its logo screen.
@@ -49,11 +58,22 @@ async function ensureRom () {
     if (await sha1(FS.readFile(ROM_PATH)) === ROM_SHA1) return
     FS.unlink(ROM_PATH) // kept from an earlier try, and not the right one
   }
+  const roms = game.root && await game.root.getDirectoryHandle('roms', { create: true })
+  for (const { handle } of roms ? await folder.walk(roms) : []) {
+    const file = await handle.getFile()
+    if (file.size !== 8 * 1024 * 1024) continue
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (await sha1(bytes) === ROM_SHA1) { FS.writeFile(ROM_PATH, bytes); return }
+  }
   $('rom').hidden = false
   for (;;) {
     const file = await new Promise((resolve) => { $('rom-input').onchange = (e) => e.target.files[0] && resolve(e.target.files[0]) })
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (await sha1(bytes) === ROM_SHA1) { FS.writeFile(ROM_PATH, bytes); break }
+    if (await sha1(bytes) === ROM_SHA1) {
+      FS.writeFile(ROM_PATH, bytes)
+      if (roms) await folder.write(roms, 'baserom.us.z64', bytes)
+      break
+    }
     $('rom-input').value = ''
     say(`"${file.name}" is not the right ROM. It must be Super Mario 64 (USA), a .z64 file (not .v64 or .n64, byte-swapped), SHA-1 ${ROM_SHA1}.`)
   }
@@ -95,8 +115,23 @@ async function start ({ role, net: link }) {
   FS.mkdirTree(SAVE_DIR)
   FS.mount(Module.IDBFS, {}, SAVE_DIR)
   await syncFs(true)
+  await folderReady
   await ensureRom()
-  setInterval(() => syncFs(false).catch((e) => console.warn('saving:', e)), 5000)
+  for (const name of MODS) {
+    const r = await fetch('mods/' + name)
+    if (r.ok) FS.writeFile('/app/mods/' + name, new Uint8Array(await r.arrayBuffer()))
+    else console.warn('mod', name, r.status)
+  }
+  let saveFolder = () => Promise.resolve()
+  if (game.root) {
+    say('Reading your game folder…')
+    folder.clear(FS, SAVE_DIR + '/mods')
+    await folder.load(FS, await game.root.getDirectoryHandle('mods', { create: true }), SAVE_DIR + '/mods')
+    saveFolder = await folder.mirror(FS, await game.root.getDirectoryHandle('saves', { create: true }), SAVE_DIR)
+  }
+  const save = () => Promise.all([syncFs(false), saveFolder()]).catch((e) => console.warn('saving:', e))
+  setInterval(save, 5000)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save() })
 
   const args = ['--savepath', SAVE_DIR]
   if (playerName()) args.push('--playername', playerName())
