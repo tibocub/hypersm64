@@ -39,13 +39,26 @@ draw()
 
 const syncFs = (populate) => new Promise((resolve, reject) => Module.FS.syncfs(populate, (err) => err ? reject(err) : resolve()))
 
+// The game takes exactly one ROM: the US one, big-endian (.z64), by its hash; any other file leaves it on its logo screen.
+const ROM_SHA1 = '9bef1128717f958171a4afac3ed78ee2bb4e86ce'
+const sha1 = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', bytes)), (b) => b.toString(16).padStart(2, '0')).join('')
+
 async function ensureRom () {
-  if (Module.FS.analyzePath(ROM_PATH).exists) return
+  const FS = Module.FS
+  if (FS.analyzePath(ROM_PATH).exists) {
+    if (await sha1(FS.readFile(ROM_PATH)) === ROM_SHA1) return
+    FS.unlink(ROM_PATH) // kept from an earlier try, and not the right one
+  }
   $('rom').hidden = false
-  const file = await new Promise((resolve) => $('rom-input').addEventListener('change', (e) => e.target.files[0] && resolve(e.target.files[0])))
+  for (;;) {
+    const file = await new Promise((resolve) => { $('rom-input').onchange = (e) => e.target.files[0] && resolve(e.target.files[0]) })
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (await sha1(bytes) === ROM_SHA1) { FS.writeFile(ROM_PATH, bytes); break }
+    $('rom-input').value = ''
+    say(`"${file.name}" is not the right ROM. It must be Super Mario 64 (USA), a .z64 file (not .v64 or .n64, byte-swapped), SHA-1 ${ROM_SHA1}.`)
+  }
   $('rom').hidden = true
   say('Saving the ROM…')
-  Module.FS.writeFile(ROM_PATH, new Uint8Array(await file.arrayBuffer()))
   await syncFs(false)
 }
 
