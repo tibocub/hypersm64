@@ -1,0 +1,9 @@
+{
+  "title": "Hypersm64",
+  "description": "Super Mario 64 co-op (sm64coopdx) over P2P. Bring your own US ROM.",
+  "entry": "index.html",
+  "permissions": [
+    "space",
+    "contacts"
+  ]
+}

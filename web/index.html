@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hypersm64</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark }
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 14px system-ui, sans-serif }
+  #canvas { display: block; width: 100vw; height: 100vh; outline: none }
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #111; padding: 16px }
+  [hidden] { display: none !important }
+  #games { display: flex; flex-direction: column; gap: 6px; min-width: 22em }
+  #games div { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+  #status { color: #aaa; max-width: 32em; text-align: center }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="menu">
+  <h1>Super Mario 64 co-op</h1>
+  <label>Name <input id="name" maxlength="20" placeholder="Mario"></label>
+  <div id="rom" hidden>
+    <p>Pick your own US Super Mario 64 ROM (.z64). It stays in this browser.</p>
+    <input id="rom-input" type="file" accept=".z64">
+  </div>
+  <button id="host" type="button">Host a game</button>
+  <h3>Games</h3>
+  <div id="games"></div>
+  <p id="status"></p>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
