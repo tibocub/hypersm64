@@ -5,5 +5,45 @@
   "permissions": [
     "space",
     "contacts"
-  ]
+  ],
+  "controls": {
+    "stick": [
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD"
+    ],
+    "look": [
+      "ArrowUp",
+      "ArrowLeft",
+      "ArrowDown",
+      "ArrowRight"
+    ],
+    "buttons": [
+      {
+        "label": "A",
+        "key": "Space"
+      },
+      {
+        "label": "B",
+        "key": "KeyE"
+      },
+      {
+        "label": "Z",
+        "key": "ShiftLeft"
+      },
+      {
+        "label": "Start",
+        "key": "Escape"
+      },
+      {
+        "label": "L",
+        "key": "KeyQ"
+      },
+      {
+        "label": "R",
+        "key": "KeyR"
+      }
+    ]
+  }
 }
