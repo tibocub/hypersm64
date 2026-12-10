@@ -7,42 +7,98 @@
     "contacts"
   ],
   "controls": {
-    "stick": [
-      "KeyW",
-      "KeyA",
-      "KeyS",
-      "KeyD"
-    ],
-    "look": [
-      "ArrowUp",
-      "ArrowLeft",
-      "ArrowDown",
-      "ArrowRight"
-    ],
-    "buttons": [
+    "elements": [
       {
-        "label": "A",
-        "key": "Space"
+        "id": "move",
+        "type": "stick",
+        "x": 13,
+        "y": 72,
+        "size": 36,
+        "output": {
+          "axes": [
+            0,
+            1
+          ]
+        }
       },
       {
-        "label": "B",
-        "key": "KeyE"
+        "id": "cam",
+        "type": "trackball",
+        "x": 62,
+        "y": 50,
+        "size": 70,
+        "output": {
+          "axes": [
+            2,
+            3
+          ]
+        }
       },
       {
-        "label": "Z",
-        "key": "ShiftLeft"
-      },
-      {
-        "label": "Start",
-        "key": "Escape"
-      },
-      {
-        "label": "L",
-        "key": "KeyQ"
-      },
-      {
+        "id": "r",
+        "type": "button",
+        "x": 84.5,
+        "y": 30,
+        "size": 15,
         "label": "R",
-        "key": "KeyR"
+        "output": {
+          "button": 5
+        }
+      },
+      {
+        "id": "z",
+        "type": "button",
+        "x": 93.5,
+        "y": 30,
+        "size": 15,
+        "label": "Z",
+        "output": {
+          "button": 6
+        }
+      },
+      {
+        "id": "l",
+        "type": "button",
+        "x": 84.5,
+        "y": 52,
+        "size": 15,
+        "label": "L",
+        "output": {
+          "button": 4
+        }
+      },
+      {
+        "id": "b",
+        "type": "button",
+        "x": 93.5,
+        "y": 52,
+        "size": 15,
+        "label": "B",
+        "output": {
+          "button": 2
+        }
+      },
+      {
+        "id": "start",
+        "type": "button",
+        "x": 84.5,
+        "y": 74,
+        "size": 15,
+        "label": "Start",
+        "output": {
+          "button": 9
+        }
+      },
+      {
+        "id": "a",
+        "type": "button",
+        "x": 93.5,
+        "y": 74,
+        "size": 15,
+        "label": "A",
+        "output": {
+          "button": 0
+        }
       }
     ]
   }
