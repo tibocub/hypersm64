@@ -28,10 +28,7 @@
         "y": 50,
         "size": 70,
         "output": {
-          "axes": [
-            2,
-            3
-          ]
+          "look": true
         }
       },
       {

@@ -99,6 +99,23 @@ async function ensureRom () {
   await syncFs(false)
 }
 
+// On a phone (HyperBrowser's touch controls, which turn the view with mouse movement) the camera is the game's mouse look. Switched
+// on the first time only: the player's own choice in the camera options stays.
+function touchCamera (FS) {
+  try {
+    if (!window.__hsControls || localStorage.getItem('touch-camera')) return
+    const file = SAVE_DIR + '/sm64config.txt'
+    let text = ''
+    try { text = new TextDecoder().decode(FS.readFile(file)) } catch (e) {}
+    for (const name of ['bettercam_enable', 'bettercam_mouse_look']) {
+      const line = new RegExp('^' + name + ' .*$', 'm')
+      text = line.test(text) ? text.replace(line, name + ' true') : text + (text && !text.endsWith('\n') ? '\n' : '') + name + ' true\n'
+    }
+    FS.writeFile(file, text)
+    localStorage.setItem('touch-camera', '1')
+  } catch (e) { console.warn('touch camera:', e) }
+}
+
 async function start () {
   if (started) return
   started = true
@@ -153,6 +170,7 @@ async function start () {
   setInterval(save, 5000)
   document.addEventListener('visibilitychange', () => { if (document.hidden) save() })
 
+  touchCamera(FS)
   const args = ['--savepath', SAVE_DIR]
   const name = playerName() || myName
   if (name) args.push('--playername', name)
